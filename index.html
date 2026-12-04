@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#185FA5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="给排水隐蔽影像定位">
+<title>给排水隐蔽工程影像定位管理系统</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<header id="topbar">
+  <div class="brand"><span class="logo"></span><span>给排水隐蔽影像定位</span><small id="drawingName">施工图</small></div>
+  <div class="top-actions">
+    <button id="btnInstall" class="ghost hidden">安装</button>
+    <button id="btnIssues" class="ghost warn hidden" title="待处理照片">!<b id="issueCount">0</b></button>
+    <button id="btnUndo" class="ghost hist" title="撤销（Ctrl+Z）" disabled>↶</button>
+    <button id="btnRedo" class="ghost hist" title="重做（Ctrl+Y）" disabled>↷</button>
+    <button id="btnLoc" class="ghost" title="我的位置：实时定位 / 方向 / 拖动校准">◎</button>
+    <button id="btnHelp" class="ghost" title="使用说明">?</button>
+    <button id="btnMore" class="ghost" title="更多">···</button>
+  </div>
+</header>
+
+<section id="datebar">
+  <button id="prevDay" class="sq" title="前一天">‹</button>
+  <input type="date" id="dateFrom" aria-label="起始日期" title="起始日期（留空＝只看结束日期当天）">
+  <span class="range-sep">至</span>
+  <input type="date" id="datePick" aria-label="结束日期 / 单日" title="结束日期 / 单日">
+  <button id="nextDay" class="sq" title="后一天">›</button>
+  <button id="btnAll" class="chip active">全部</button>
+  <span id="dayCount" class="count"></span>
+</section>
+<div id="dayStrip" class="daystrip"></div>
+
+<main id="viewport">
+  <div id="stage">
+    <img id="map" alt="设计图底图" decoding="sync" draggable="false">
+    <div id="pins"></div>
+    <div id="calibPins"></div>
+    <div id="myLoc" class="hidden"></div>
+  </div>
+  <div id="emptyHint" class="empty-hint hidden"></div>
+  <div class="zoomctl">
+    <button id="zoomIn" title="放大">＋</button>
+    <button id="zoomOut" title="缩小">−</button>
+    <button id="zoomFit" title="适应屏幕">⤢</button>
+  </div>
+  <div id="scaleBar" class="scalebar"></div>
+  <div id="calibState" class="calib-state"></div>
+  <button id="fitTip" class="fit-tip hidden" title="显示整张图纸">图纸未完整显示 · 点此显示整张</button>
+</main>
+
+<footer id="toolbar">
+  <button id="btnPhoto" class="primary"><span class="ic cam"></span>拍照</button>
+  <button id="btnUpload"><span class="ic img"></span>相册</button>
+  <button id="btnCalib"><span class="ic pin"></span>标定</button>
+  <button id="btnDrawing"><span class="ic doc"></span>图纸</button>
+</footer>
+
+<div id="mask" class="mask hidden"></div>
+<div id="sheet" class="sheet hidden" role="dialog" aria-modal="true"></div>
+<div id="toast" class="toast"></div>
+
+<input type="file" id="filePhoto" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileImages" accept="image/*" multiple hidden>
+<input type="file" id="fileDrawing" accept=".pdf,image/*" hidden>
+<input type="file" id="fileRestore" accept=".json,.js,application/json,text/javascript" hidden>
+
+<script src="./vendor/pdf.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
