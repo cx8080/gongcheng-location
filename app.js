@@ -25,7 +25,7 @@ var viewport = $('#viewport'), stage = $('#stage'), mapImg = $('#map');
 var pinsEl = $('#pins'), calibPinsEl = $('#calibPins');
 var sheet = $('#sheet'), mask = $('#mask'), toastEl = $('#toast');
 
-var APP_VER = '1.59';
+var APP_VER = '1.60';
 var APP_FULLNAME = '给排水隐蔽工程影像定位管理系统';
 var APP_SHORTNAME = '给排水隐蔽影像定位';
 var APP_MAKER = 'cx';
@@ -1626,7 +1626,7 @@ async function makeBitmaps(file, headBuf) {
 }
 /* v1.52：部分机型相册能显示「拍摄地点」，但写进 JPEG 的 EXIF GPS 并不是可用的
    现场坐标（实测出现过 60.69, 91.06 这类偏离几千公里的值）。与「拍照时的手机
-   GPS」或「任意一张图纸的控制点」都相距超过 5 km 时判为不可信（v1.59 按论文核对口径收紧至 5 km）：宁可不用，
+   GPS」或「任意一张图纸的控制点」都相距超过 5 km 时判为不可信（v1.59 按论文核对口径收紧至 5 km；v1.60 起手机定位分支亦执行同一筛查）：宁可不用，
    也不能把照片标到几千公里外，更不能让它在详情里冒充真实定位。 */
 function geoDistM(lng1, lat1, lng2, lat2) {
   var R = 6371000, p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
@@ -1659,7 +1659,7 @@ async function addPhotoFile(file, fix, order, fromCamera) {
   try { exif = parseExif(headBuf || new ArrayBuffer(0)); } catch (e) { }
   var hasExifTime = !!exif.time;
   var time = exif.time || new Date().toISOString();
-  var lat = null, lng = null, src = 'none', acc = null, exifBad = null;
+  var lat = null, lng = null, src = 'none', acc = null, exifBad = null, fixBad = null;
   var exifHasGps = exif.lat != null && exif.lng != null;
   if (exifHasGps && !badGps(exif.lng, exif.lat, fix)) {
     lat = exif.lat; lng = exif.lng; src = '照片 EXIF GPS';
@@ -1671,7 +1671,13 @@ async function addPhotoFile(file, fix, order, fromCamera) {
      相册批量导入的历史照片不能拿导入时的位置冒充，交给人工选点。 */
   if (lat == null && fix && (!exifBad || fromCamera)) {
     var w = toWGS(fix.lng, fix.lat, fix.datum || S.datum);
-    lng = w[0]; lat = w[1]; src = '手机 GPS（拍照时记录）'; acc = fix.acc;
+    /* v1.60：手机定位分支与 EXIF 分支同用 5 km 量级筛查。只与已标定控制点比较
+       ——不能把 fix 自己算作参考点（那样距离恒为 0）；无控制点时不拦截。 */
+    if (!badGps(w[0], w[1], null)) {
+      lng = w[0]; lat = w[1]; src = '手机 GPS（拍照时记录）'; acc = fix.acc;
+    } else {
+      fixBad = w[0].toFixed(6) + ', ' + w[1].toFixed(6);
+    }
   }
   var bm;
   try { bm = await makeBitmaps(file, headBuf); } catch (e) { toast('图片读取失败：' + file.name); return; }
@@ -1689,6 +1695,7 @@ async function addPhotoFile(file, fix, order, fromCamera) {
     autoSheetId: (matched && matched.cross) ? matched.id : '',
     gpsNoMatch: !!(lat != null && !matched),
     gpsBad: !!exifBad, exifBadRaw: exifBad || '',
+    gpsFixBad: !!fixBad, fixBadRaw: fixBad || '',
     px: null, py: null, full: bm.full, thumb: bm.thumb,
     exifKept: !!bm.exifKept, exifSegs: bm.exifSegs || 0, exifBytes: bm.exifBytes || 0,
     file: file.name, order: order || 0
@@ -1745,10 +1752,13 @@ async function afterFiles(extra, newIds) {
   });
   var noMatchN = fresh.filter(function (p) { return p.gpsNoMatch; }).length;
   var badGpsN = fresh.filter(function (p) { return p.gpsBad; }).length;
+  var fixBadN = fresh.filter(function (p) { return p.gpsFixBad; }).length;
   var uncalibN = S.drawings.filter(function (d) { return !S.calibAll[d.id] || S.calibAll[d.id].length < 2; }).length;
   var badHtml = badGpsN ? '<div class="note-box amber"><b>' + badGpsN + ' 张照片的 EXIF 定位异常，已忽略</b><br>' +
     '照片写出的 GPS 与现场（拍照时手机定位或已标定控制点）相距超过 5 km，不予采用；刚拍的照片改用手机 GPS，其余转为人工选点。可在照片详情里查看被忽略的原值；要重新读取请补满控制点、从相册原图（不要用转发的压缩图）重新导入。</div>' : '';
-  var notice = badHtml + crossNoticeHtml(cross, crossIds, gpsN, noMatchN, uncalibN);
+  var fixBadHtml = fixBadN ? '<div class="note-box amber"><b>' + fixBadN +
+    ' 张照片的手机定位异常，已忽略</b><br>拍照/导入时记录的手机定位与任一已标定控制点相距超过 5 km，不予采用并转为人工选点；可在照片详情里查看被忽略的原值。</div>' : '';
+  var notice = badHtml + fixBadHtml + crossNoticeHtml(cross, crossIds, gpsN, noMatchN, uncalibN);
   var names = crossIds.map(function (id) { return cross[id].name; }).join('、');
   if (probs.length) {
     S.mode = 'browse';
@@ -1759,7 +1769,8 @@ async function afterFiles(extra, newIds) {
     toast((extra || '') + '有 ' + miss + ' 张没定位、' + out + ' 张超出图纸范围，点「人工选点」逐张处理'
       + (crossIds.length ? '；另有 ' + gpsN + ' 张照片的定位属于「' + names + '」，已自动归到那张图（面板顶部可切过去看）' : '')
       + (noMatchN ? '；' + noMatchN + ' 张带定位的照片未匹配到图纸' : '')
-      + (badGpsN ? '；' + badGpsN + ' 张 EXIF 定位异常已忽略，详见面板' : ''), 8000);
+      + (badGpsN ? '；' + badGpsN + ' 张 EXIF 定位异常已忽略，详见面板' : '')
+      + (fixBadN ? '；' + fixBadN + ' 张手机定位异常已忽略，详见面板' : ''), 8000);
   } else if (notice) {
     openSheet('<h3>照片定位自动匹配到图纸</h3>' +
       '<p class="sub">导入时不用先切换图纸：带 GPS 的照片会按每张图纸各自的标定，自动找到所属图纸并标出位置。</p>' +
