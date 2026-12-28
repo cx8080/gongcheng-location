@@ -2,7 +2,7 @@
 
 给排水隐蔽工程影像定位管理系统（离线 PWA）。
 
-当前版本：V1.57（Android versionCode 19，Service Worker 缓存 `pipe-photo-v35`）。
+当前版本：V1.59（Android versionCode 20，Service Worker 缓存 `pipe-photo-v36`）。
 
 手机拍下照片后，直接读取照片自带的 EXIF 拍摄时间与 GPS 坐标，经图纸三点标定投影到施工图二维位置，形成"当时、当地"的时位记录。适用于给排水管道分段开挖、随做随填、监理难以逐段到场的隐蔽验收场景。
 
